@@ -53,10 +53,34 @@ Documentation
 View the full docs online at https://pyjwt.readthedocs.io/en/stable/
 
 
+Building from source
+--------------------
+
+Requires Python 3.9 or newer and git.
+
+.. code-block:: console
+
+    $ git clone https://github.com/jpadilla/pyjwt.git
+    $ cd pyjwt
+    $ python -m venv .venv
+    $ source .venv/bin/activate        # Windows: .venv\Scripts\activate
+    $ python -m pip install --upgrade pip
+    $ python -m pip install -e ".[crypto]" pytest
+
+The ``crypto`` extra installs ``cryptography``, which the RSA, EC, RSA-PSS
+and EdDSA algorithms and their tests need.
+
 Tests
 -----
 
-You can run tests from the project root after cloning with:
+With the environment above activated, run the test suite from the project
+root with:
+
+.. code-block:: console
+
+    $ python -m pytest
+
+You can also run the full multi-environment matrix used in CI with:
 
 .. code-block:: console
 
