@@ -1316,3 +1316,13 @@ class TestJWS:
             jwt.PyJWK.from_dict(
                 {"kty": "oct", "k": "", "kid": "active", "alg": "HS256"}
             )
+
+
+@pytest.mark.parametrize("header_alg", ["", "HS512"])
+def test_decode_rejects_missing_or_disallowed_alg(jws: PyJWS, header_alg: str) -> None:
+    header = base64url_encode(json.dumps({"alg": header_alg}).encode())
+    body = base64url_encode(b'{"hello":"world"}')
+    token = b".".join([header, body, base64url_encode(b"sig")])
+
+    with pytest.raises(InvalidAlgorithmError, match="alg value is not allowed"):
+        jws.decode(token, "secret", algorithms=["HS256"])
