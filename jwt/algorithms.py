@@ -343,6 +343,57 @@ class HMACAlgorithm(Algorithm):
         else:
             return True
 
+    @staticmethod
+    def _raw_json_has_kty_member(decoded_key: str) -> bool:
+        """Scan JSON text for an object member named ``"kty"``.
+
+        Used when the key is too deeply nested for ``json.loads``: walks the
+        string literals in ``decoded_key`` and reports whether any of them is
+        an object key (followed by ``:``) equal to ``"kty"``.
+        """
+        index = 0
+        while index < len(decoded_key):
+            if decoded_key[index] != '"':
+                index += 1
+                continue
+            end = index + 1
+            while end < len(decoded_key):
+                if decoded_key[end] == "\\":
+                    end += 2
+                elif decoded_key[end] == '"':
+                    break
+                else:
+                    end += 1
+            if end >= len(decoded_key):
+                return False
+            next_index = end + 1
+            while (
+                next_index < len(decoded_key) and decoded_key[next_index] in " \t\r\n"
+            ):
+                next_index += 1
+            if next_index < len(decoded_key) and decoded_key[next_index] == ":":
+                try:
+                    if json.loads(decoded_key[index : end + 1]) == "kty":
+                        return True
+                except ValueError:
+                    pass
+            index = end + 1
+        return False
+
+    @staticmethod
+    def _contains_jwk_member(parsed_json: Any) -> bool:
+        """Return True if any dict nested in ``parsed_json`` has a ``"kty"`` key."""
+        objects_to_check = [parsed_json]
+        while objects_to_check:
+            obj = objects_to_check.pop()
+            if isinstance(obj, dict):
+                if "kty" in obj:
+                    return True
+                objects_to_check.extend(obj.values())
+            elif isinstance(obj, list):
+                objects_to_check.extend(obj)
+        return False
+
     def prepare_key(self, key: str | bytes) -> bytes:
         key_bytes = force_bytes(key)
 
@@ -376,40 +427,9 @@ class HMACAlgorithm(Algorithm):
             except UnicodeError:
                 decoded_key = ""
             stripped_key = decoded_key.lstrip("\ufeff \t\r\n")
-            has_jwk_member = False
-            index = 0
-            while index < len(decoded_key):
-                if decoded_key[index] != '"':
-                    index += 1
-                    continue
-                end = index + 1
-                while end < len(decoded_key):
-                    if decoded_key[end] == "\\":
-                        end += 2
-                    elif decoded_key[end] == '"':
-                        break
-                    else:
-                        end += 1
-                if end >= len(decoded_key):
-                    break
-                next_index = end + 1
-                while (
-                    next_index < len(decoded_key)
-                    and decoded_key[next_index] in " \t\r\n"
-                ):
-                    next_index += 1
-                if next_index < len(decoded_key) and decoded_key[next_index] == ":":
-                    try:
-                        has_jwk_member = (
-                            json.loads(decoded_key[index : end + 1]) == "kty"
-                        )
-                    except ValueError:
-                        pass
-                    if has_jwk_member:
-                        break
-                index = end + 1
             if stripped_key.startswith("{") or (
-                stripped_key.startswith("[") and has_jwk_member
+                stripped_key.startswith("[")
+                and self._raw_json_has_kty_member(decoded_key)
             ):
                 raise InvalidKeyError(
                     "The specified key looks like a JWK and should not be "
@@ -419,18 +439,7 @@ class HMACAlgorithm(Algorithm):
             jwk_obj = None
         except ValueError:
             jwk_obj = None
-        contains_jwk_member = False
-        objects_to_check = [jwk_obj]
-        while objects_to_check:
-            obj = objects_to_check.pop()
-            if isinstance(obj, dict):
-                if "kty" in obj:
-                    contains_jwk_member = True
-                    break
-                objects_to_check.extend(obj.values())
-            elif isinstance(obj, list):
-                objects_to_check.extend(obj)
-        if contains_jwk_member:
+        if self._contains_jwk_member(jwk_obj):
             raise InvalidKeyError(
                 "The specified key looks like a JWK and should not be "
                 "used directly as an HMAC secret. Load it via "
