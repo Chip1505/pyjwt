@@ -343,6 +343,19 @@ class HMACAlgorithm(Algorithm):
         else:
             return True
 
+    @classmethod
+    def _is_asymmetric_key(cls, key_bytes: bytes) -> bool:
+        """Return True if ``key_bytes`` is a PEM, SSH or DER public key/cert.
+
+        Such keys must never be accepted as an HMAC secret, otherwise an
+        RS*/ES* public key could be used to forge an HS* token.
+        """
+        return (
+            is_pem_format(key_bytes)
+            or is_ssh_key(key_bytes)
+            or cls._is_der_key(key_bytes)
+        )
+
     @staticmethod
     def _raw_json_has_kty_member(decoded_key: str) -> bool:
         """Scan JSON text for an object member named ``"kty"``.
@@ -401,11 +414,7 @@ class HMACAlgorithm(Algorithm):
         if len(key_bytes) == 0:
             raise InvalidKeyError("HMAC key must not be empty.")
 
-        if (
-            is_pem_format(key_bytes)
-            or is_ssh_key(key_bytes)
-            or self._is_der_key(key_bytes)
-        ):
+        if self._is_asymmetric_key(key_bytes):
             raise InvalidKeyError(
                 "The specified key is an asymmetric key or x509 certificate and"
                 " should not be used as an HMAC secret."
