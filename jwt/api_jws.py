@@ -412,7 +412,9 @@ class PyJWS:
         except KeyError:
             raise InvalidAlgorithmError("Algorithm not specified") from None
 
-        if not alg or (algorithms is not None and alg not in algorithms):
+        is_alg_missing = not alg
+        is_alg_outside_allow_list = algorithms is not None and alg not in algorithms
+        if is_alg_missing or is_alg_outside_allow_list:
             raise InvalidAlgorithmError("The specified alg value is not allowed")
 
         if isinstance(key, PyJWK):
