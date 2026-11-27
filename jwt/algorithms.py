@@ -351,33 +351,34 @@ class HMACAlgorithm(Algorithm):
         string literals in ``decoded_key`` and reports whether any of them is
         an object key (followed by ``:``) equal to ``"kty"``.
         """
-        index = 0
-        while index < len(decoded_key):
-            if decoded_key[index] != '"':
-                index += 1
+        quote_start = 0
+        while quote_start < len(decoded_key):
+            if decoded_key[quote_start] != '"':
+                quote_start += 1
                 continue
-            end = index + 1
-            while end < len(decoded_key):
-                if decoded_key[end] == "\\":
-                    end += 2
-                elif decoded_key[end] == '"':
+            quote_end = quote_start + 1
+            while quote_end < len(decoded_key):
+                if decoded_key[quote_end] == "\\":
+                    quote_end += 2
+                elif decoded_key[quote_end] == '"':
                     break
                 else:
-                    end += 1
-            if end >= len(decoded_key):
+                    quote_end += 1
+            if quote_end >= len(decoded_key):
                 return False
-            next_index = end + 1
+            after_string = quote_end + 1
             while (
-                next_index < len(decoded_key) and decoded_key[next_index] in " \t\r\n"
+                after_string < len(decoded_key)
+                and decoded_key[after_string] in " \t\r\n"
             ):
-                next_index += 1
-            if next_index < len(decoded_key) and decoded_key[next_index] == ":":
+                after_string += 1
+            if after_string < len(decoded_key) and decoded_key[after_string] == ":":
                 try:
-                    if json.loads(decoded_key[index : end + 1]) == "kty":
+                    if json.loads(decoded_key[quote_start : quote_end + 1]) == "kty":
                         return True
                 except ValueError:
                     pass
-            index = end + 1
+            quote_start = quote_end + 1
         return False
 
     @staticmethod
